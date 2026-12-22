@@ -3,6 +3,8 @@ package projecttype
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"sort"
 
 	"github.com/jvzantvoort/tmux-project/config"
 	"github.com/jvzantvoort/tmux-project/utils"
@@ -47,4 +49,28 @@ func ListProjectTypeConfigs() error {
 
 	return nil
 
+}
+
+// Names returns the sorted names of the configured project types: the
+// directories below the config directory that hold a config.yml.
+func Names() ([]string, error) {
+	entries, err := os.ReadDir(config.ConfigDir())
+	if err != nil {
+		if os.IsNotExist(err) {
+			return []string{}, nil
+		}
+		return nil, err
+	}
+
+	retv := []string{}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(config.ConfigDir(), entry.Name(), "config.yml")); err == nil {
+			retv = append(retv, entry.Name())
+		}
+	}
+	sort.Strings(retv)
+	return retv, nil
 }
