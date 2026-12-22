@@ -1,6 +1,8 @@
 package project
 
 import (
+	"errors"
+
 	"github.com/jvzantvoort/tmux-project/archive"
 	"github.com/jvzantvoort/tmux-project/utils"
 )
@@ -30,7 +32,7 @@ func (proj Project) Archive(archivedescr string) error {
 	defer utils.LogEnd()
 
 	if archivedescr == ".tar.gz" {
-		utils.Abort("no name for archive")
+		return errors.New("no name for archive")
 	}
 
 	archivename, _ := utils.Expand(proj.Parse(archivedescr))
@@ -39,7 +41,9 @@ func (proj Project) Archive(archivedescr string) error {
 
 	tar := archive.NewTarArchive(archivename)
 
-	tar.AddFiles(proj.ListFiles())
+	if err := tar.AddFiles(proj.ListFiles()); err != nil {
+		return err
+	}
 
 	return tar.CreateArchive()
 

@@ -89,7 +89,9 @@ func TestCreateArchive_RoundTrip(t *testing.T) {
 
 	out := filepath.Join(t.TempDir(), "out.tar.gz")
 	ta := NewTarArchive(out)
-	ta.AddFiles([]string{src})
+	if err := ta.AddFiles([]string{src}); err != nil {
+		t.Fatalf("AddFiles: %v", err)
+	}
 	if err := ta.CreateArchive(); err != nil {
 		t.Fatalf("CreateArchive: %v", err)
 	}
@@ -121,6 +123,13 @@ func TestCreateArchive_MissingFile(t *testing.T) {
 	ta.AddFile(filepath.Join(t.TempDir(), "does-not-exist"))
 	if err := ta.CreateArchive(); err == nil {
 		t.Fatal("expected error for missing file")
+	}
+}
+
+func TestAddFiles_Missing(t *testing.T) {
+	ta := NewTarArchive("unused.tar.gz")
+	if err := ta.AddFiles([]string{filepath.Join(t.TempDir(), "missing")}); err == nil {
+		t.Fatal("expected error for a missing path")
 	}
 }
 
