@@ -190,8 +190,8 @@ Go [templates](https://pkg.go.dev/text/template). Available fields:
 
 ```sh
 go test -race ./...          # tests, they never touch your real ~/.tmux.d
-./build.sh build             # build for this platform into build/
-./build.sh buildgui          # tmux-project with the desktop GUI (needs cgo)
+./build.sh build             # build for this platform into build/, with the GUI
+./build.sh buildgui          # only tmux-project, fail if the GUI cannot be built
 go test -race -tags gui ./gui/   # GUI tests, headless
 ./build.sh check             # go vet, golangci-lint and staticcheck
 ./build.sh buildr linux arm64 /tmp/out   # what the release workflow runs
