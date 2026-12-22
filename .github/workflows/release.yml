@@ -4,8 +4,7 @@ on:
   release:
     types: [published]
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 jobs:
   test:
@@ -35,10 +34,16 @@ jobs:
       - name: Run tests
         run: go test -race ./...
 
+      # Not tracked by Dependabot: bump by hand (also in security.yml)
+      - name: Run govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
   release:
     needs: test
     permissions:
-      contents: write  # to upload release asset (actions/upload-release-asset)
+      contents: write      # to upload the release assets
+      id-token: write      # to sign the build provenance attestation
+      attestations: write  # to store the build provenance attestation
 
     name: Release tmux-project
     runs-on: ubuntu-latest
@@ -92,6 +97,11 @@ jobs:
       - name: Generate checksum
         run: |
           sha256sum "${{ steps.package.outputs.name }}" > "${{ steps.package.outputs.name }}.sha256"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: ${{ steps.package.outputs.name }}
 
       - name: Upload release assets
         uses: softprops/action-gh-release@v3

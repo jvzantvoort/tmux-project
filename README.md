@@ -58,6 +58,12 @@ As root the binaries go to `/usr/local/bin`, otherwise to `$GOBIN` or
 `~/bin`. Alternatively download a `tmux-project.<version>.<os>.<arch>.tar.gz`
 from the [releases](https://github.com/jvzantvoort/tmux-project/releases),
 check it against its `.sha256` file and unpack it somewhere in your `PATH`.
+Releases also carry a build provenance attestation, which proves the archive
+was built by this repository's release workflow:
+
+```sh
+gh attestation verify tmux-project.<version>.<os>.<arch>.tar.gz --repo jvzantvoort/tmux-project
+```
 
 Once installed, `tmux-project update` replaces the binaries with the latest
 release.
