@@ -154,10 +154,14 @@ list_gofiles() {
     popd >/dev/null 2>&1 || die "cannot changedir back"
 }
 
+# list_binaries prints the names of the commands below cmd/. It uses no
+# GNU-only options, so it also works on macOS.
 list_binaries() {
-    pushd "${C_SCRIPTDIR}" >/dev/null 2>&1 || die "cannot changedir to scriptdir"
-    find cmd -maxdepth 1 -mindepth 1 -type d -printf "%f\n"
-    popd >/dev/null 2>&1 || die "cannot changedir back"
+    local dir
+    for dir in "${C_SCRIPTDIR}"/cmd/*/; do
+        dir="${dir%/}"
+        printf "%s\n" "${dir##*/}"
+    done
 }
 
 __calcdest() {
@@ -389,6 +393,7 @@ do_buildr() {
     shift
     local dest
     local exitcode
+    local built
     local gui="$1"
     printf "goos: %s\n" "${goos}"
     printf "goarch: %s\n" "${goarch}"
@@ -396,8 +401,10 @@ do_buildr() {
     printf "gui: %s\n" "${gui:-no}"
 
     exitcode=0
+    built=0
 
     while read -r target; do
+        built=$((built + 1))
         dest="${outputdir}/${goos}.${goarch}"
 
         if [[ "${gui}" == "gui" && "${target}" == "tmux-project" ]]; then
@@ -419,6 +426,7 @@ do_buildr() {
         test_result "$retv" "    ${target}"
         [[ "${retv}" == "0" ]] || exitcode=$((exitcode + 1))
     done < <(list_binaries)
+    [[ "${built}" -gt 0 ]] || exitcode=1
     test_fatal "${exitcode}" "build results"
 
 }
