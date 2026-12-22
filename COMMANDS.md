@@ -159,10 +159,11 @@ it: there `tmux-project gui` prints how to rebuild. Build it yourself with:
 ./build.sh buildgui                      # or: go build -tags gui ./cmd/tmux-project
 ```
 
-On Debian and Ubuntu install `gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev`
-first; on Fedora and RHEL `gcc libX11-devel libXcursor-devel libXrandr-devel
-libXinerama-devel libXi-devel libXxf86vm-devel mesa-libGL-devel`. On macOS
-the Xcode command line tools are enough.
+On Debian and Ubuntu install `gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev
+libwayland-dev` first; on Fedora and RHEL `gcc libX11-devel libXcursor-devel
+libXrandr-devel libXinerama-devel libXi-devel libXxf86vm-devel
+mesa-libGL-devel libxkbcommon-devel wayland-devel`. Linux builds support both
+X11 and Wayland. On macOS the Xcode command line tools are enough.
 
 ## Updates and version
 
