@@ -152,12 +152,19 @@ Opens a window that lists the projects. From it you can:
   `archived`
 
 The GUI is built with [Fyne](https://fyne.io), which needs cgo and the
-OpenGL and X11 development files, so the release binaries do not include
-it: there `tmux-project gui` prints how to rebuild. Build it yourself with:
+OpenGL, X11 and Wayland development files, so the release binaries do not
+include it: there `tmux-project gui` prints how to rebuild. Build it
+yourself:
 
 ```sh
-./build.sh buildgui                      # or: go build -tags gui ./cmd/tmux-project
+./build.sh build                 # includes the GUI when it can be built
+./build.sh buildgui              # only tmux-project, fails without the GUI
+NOGUI=1 ./build.sh build         # leave the GUI out
+go build -tags gui ./cmd/tmux-project   # plain go build needs the gui tag
 ```
+
+`./build.sh build` warns and builds `tmux-project` without the GUI when
+cgo or the development files are missing.
 
 On Debian and Ubuntu install `gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev
 libwayland-dev` first; on Fedora and RHEL `gcc libX11-devel libXcursor-devel

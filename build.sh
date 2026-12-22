@@ -184,9 +184,22 @@ action_tags() {
     test_result "$?" "Generate c-tags"
 }
 
+# build_gui builds tmux-project with the desktop GUI into dest. The GUI
+# needs cgo and the OpenGL, X11 and Wayland development files, so it is
+# only built for this platform.
+build_gui() {
+    local dest="$1"
+    CGO_ENABLED=1 go build -tags gui -ldflags "${LDFLAGS}" \
+        -o "${dest}" ./cmd/tmux-project
+}
+
+# action_build builds the binaries for goos/arch. With gui set to 1,
+# tmux-project gets the desktop GUI; when that build fails it is built
+# without it.
 action_build() {
     local goos="$1"
     local arch="$2"
+    local gui="${3:-0}"
     local dest
     local exitcode
 
@@ -194,6 +207,14 @@ action_build() {
 
     while read -r target; do
         dest="$(__calcdest "${goos}" "${arch}" "${target}")"
+
+        if [[ "${gui}" == "1" && "${target}" == "tmux-project" ]]; then
+            if build_gui "${dest}"; then
+                test_result 0 "    ${target} (gui)"
+                continue
+            fi
+            print_warning "    ${target}: no gui, see COMMANDS.md for what it needs"
+        fi
 
         CGO_ENABLED=0 \
             GOOS=${goos} GOARCH=${arch} \
@@ -338,19 +359,23 @@ do_dependencies() {
     print_title "update dependencies"
     action_dependencies
 }
+# do_build builds for this platform, tmux-project with the desktop GUI
+# unless NOGUI is set.
 do_build() {
+    local goos arch gui
+    goos="$(go env GOOS)"
+    arch="$(go env GOARCH)"
+    gui=1
+    [[ -n "${NOGUI:-}" ]] && gui=0
     print_title "build ${goos}/${arch}"
     action_dependencies
-    action_build "$(go env GOOS)" "$(go env GOARCH)"
+    action_build "${goos}" "${arch}" "${gui}"
 }
-# The GUI needs cgo and the OpenGL and X11 development files, so it is
-# only built for this platform, and only into tmux-project.
+# do_buildgui builds only tmux-project with the GUI, and fails instead of
+# leaving the GUI out.
 do_buildgui() {
-    local dest
     print_title "build tmux-project with gui"
-    dest="$(__calcdest "$(go env GOOS)" "$(go env GOARCH)" "tmux-project")"
-    CGO_ENABLED=1 go build -tags gui -ldflags "${LDFLAGS}" \
-        -o "${dest}" ./cmd/tmux-project
+    build_gui "$(__calcdest "$(go env GOOS)" "$(go env GOARCH)" "tmux-project")"
     test_fatal "$?" "    tmux-project (gui)"
 }
 
