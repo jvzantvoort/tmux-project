@@ -12,6 +12,7 @@ package gui
 import (
 	"errors"
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 
@@ -28,10 +29,19 @@ func ProjectTypes() ([]string, error) {
 	return projecttype.Names()
 }
 
+// ErrArchiveExists is returned by ArchiveProject when the archive file
+// exists and may not be overwritten.
+var ErrArchiveExists = errors.New("archive file already exists")
+
 // LoadProjects returns all projects, sorted by name.
-func LoadProjects() []project.Project {
+func LoadProjects() ([]project.Project, error) {
+	names, err := project.ProjectNames()
+	if err != nil {
+		return []project.Project{}, fmt.Errorf("cannot list projects: %w", err)
+	}
+
 	retv := []project.Project{}
-	for _, name := range project.ListConfigs() {
+	for _, name := range names {
 		proj := project.NewProject(name)
 		if err := proj.Open(); err != nil {
 			utils.Warningf("cannot open project %s: %s", name, err)
@@ -40,7 +50,7 @@ func LoadProjects() []project.Project {
 		retv = append(retv, *proj)
 	}
 	sort.Slice(retv, func(i, j int) bool { return retv[i].Name < retv[j].Name })
-	return retv
+	return retv, nil
 }
 
 // CreateProject creates a project of type projtype, as
@@ -85,10 +95,12 @@ func DefaultArchiveName(name string) (string, error) {
 }
 
 // ArchiveProject writes project name, its directory and session files, to
-// archivename, or to DefaultArchiveName when it is empty. With
-// markArchived the status of the project becomes "archived". It returns
-// the archive written.
-func ArchiveProject(name, archivename string, markArchived bool) (string, error) {
+// archivename, or to DefaultArchiveName when it is empty. Project fields
+// such as {{.Name}} in archivename are filled in. An existing archive file
+// is only replaced with overwrite, otherwise the error is
+// ErrArchiveExists. With markArchived the status of the project becomes
+// "archived". It returns the archive file.
+func ArchiveProject(name, archivename string, markArchived, overwrite bool) (string, error) {
 	archivename = strings.TrimSpace(archivename)
 	if len(archivename) == 0 {
 		var err error
@@ -101,9 +113,17 @@ func ArchiveProject(name, archivename string, markArchived bool) (string, error)
 	if err := proj.RefreshStruct(); err != nil {
 		return "", err
 	}
-	if err := proj.Archive(archivename); err != nil {
+	path, err := proj.ArchivePath(archivename)
+	if err != nil {
 		return "", err
 	}
+	if _, err := os.Lstat(path); err == nil && !overwrite {
+		return path, fmt.Errorf("%s: %w", path, ErrArchiveExists)
+	}
+	if err := proj.ArchiveTo(path); err != nil {
+		return path, err
+	}
+	archivename = path
 
 	if markArchived {
 		stored := project.NewProject(name)

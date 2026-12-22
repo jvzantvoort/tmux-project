@@ -9,12 +9,25 @@ import (
 	"github.com/jvzantvoort/tmux-project/utils"
 )
 
-func (proj Project) CalcDestination(instr string) string {
-	retv := proj.Parse(instr)
+// destination returns the path of target destination instr: relative
+// paths are below the session directory.
+func (proj Project) destination(instr string) (string, error) {
+	retv, err := proj.ParseTemplate(instr)
+	if err != nil {
+		return "", fmt.Errorf("destination %q: %w", instr, err)
+	}
 
 	if !filepath.IsAbs(retv) {
 		retv = filepath.Join(config.SessionDir(), retv)
 	}
+	return retv, nil
+}
+
+// CalcDestination is destination for the command line: it exits on an
+// error.
+func (proj Project) CalcDestination(instr string) string {
+	retv, err := proj.destination(instr)
+	utils.ErrorExit(err)
 	return retv
 }
 
@@ -23,7 +36,11 @@ func (proj Project) ProcessTarget(element *Target) error {
 	utils.LogStart()
 	defer utils.LogEnd()
 
-	element.Name = proj.Parse(element.Name)
+	name, err := proj.ParseTemplate(element.Name)
+	if err != nil {
+		return fmt.Errorf("name %q: %w", element.Name, err)
+	}
+	element.Name = name
 
 	mode, err := utils.GetMode(element.Mode)
 	if err != nil {
@@ -31,8 +48,14 @@ func (proj Project) ProcessTarget(element *Target) error {
 	}
 
 	// source_file := filepath.Join(proj.ProjectTypeDir, element.Name)
-	dest_file := proj.CalcDestination(element.Destination)
-	content := proj.Parse(element.Content)
+	dest_file, err := proj.destination(element.Destination)
+	if err != nil {
+		return err
+	}
+	content, err := proj.ParseTemplate(element.Content)
+	if err != nil {
+		return fmt.Errorf("content of %s: %w", element.Name, err)
+	}
 
 	filehandle, err := os.Create(dest_file) // #nosec G304 - controlled destination path
 	if err != nil {

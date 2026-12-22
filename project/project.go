@@ -176,7 +176,11 @@ func (proj *Project) RefreshStruct(args ...string) error {
 	proj.InjectExternal()
 
 	// Translate some stuff
-	proj.Directory = proj.Parse(proj.Directory)
+	directory, err := proj.ParseTemplate(proj.Directory)
+	if err != nil {
+		return fmt.Errorf("directory %q: %w", proj.Directory, err)
+	}
+	proj.Directory = directory
 	utils.LogVariable("proj.Directory", proj.Directory)
 	return nil
 }
@@ -262,12 +266,7 @@ func (proj *Project) InitializeProject(projtype string, safe bool) error {
 	}
 
 	// setup actions run in order and may depend on the repositories
-	queue := utils.NewQueue()
-	for _, step := range proj.SetupActions {
-		step = proj.Parse(step)
-		queue.Add(proj.Directory, step)
-	}
-	if err := queue.Run(); err != nil {
+	if err := proj.runSetupActions(); err != nil {
 		errs = append(errs, err)
 	}
 
@@ -278,6 +277,26 @@ func (proj *Project) InitializeProject(projtype string, safe bool) error {
 	}
 
 	if err := proj.Save(); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// runSetupActions runs the setup actions of the project in its
+// directory, in order. An action whose template cannot be filled in is
+// skipped and reported.
+func (proj *Project) runSetupActions() error {
+	var errs []error
+	queue := utils.NewQueue()
+	for _, step := range proj.SetupActions {
+		parsed, err := proj.ParseTemplate(step)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("setup action %q: %w", step, err))
+			continue
+		}
+		queue.Add(proj.Directory, parsed)
+	}
+	if err := queue.Run(); err != nil {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)

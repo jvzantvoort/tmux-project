@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -95,7 +96,11 @@ func TestLoadProjectsAndUpdate(t *testing.T) {
 	createProject(t, "guiupdate-a", "updatetype", "")
 
 	var names []string
-	for _, proj := range LoadProjects() {
+	projects, err := LoadProjects()
+	if err != nil {
+		t.Fatalf("LoadProjects: %v", err)
+	}
+	for _, proj := range projects {
 		names = append(names, proj.Name)
 	}
 	ia, ib := slices.Index(names, "guiupdate-a"), slices.Index(names, "guiupdate-b")
@@ -133,7 +138,7 @@ func TestArchiveProject(t *testing.T) {
 
 	t.Run("explicit name keeps status", func(t *testing.T) {
 		out := filepath.Join(t.TempDir(), "explicit.tar.gz")
-		got, err := ArchiveProject("guiarchive", out, false)
+		got, err := ArchiveProject("guiarchive", out, false, false)
 		if err != nil {
 			t.Fatalf("ArchiveProject: %v", err)
 		}
@@ -153,7 +158,7 @@ func TestArchiveProject(t *testing.T) {
 	})
 
 	t.Run("default name and mark archived", func(t *testing.T) {
-		got, err := ArchiveProject("guiarchive", "", true)
+		got, err := ArchiveProject("guiarchive", "", true, false)
 		if err != nil {
 			t.Fatalf("ArchiveProject: %v", err)
 		}
@@ -174,8 +179,76 @@ func TestArchiveProject(t *testing.T) {
 	})
 
 	t.Run("missing project", func(t *testing.T) {
-		if _, err := ArchiveProject("no-such-project", "", false); err == nil {
+		if _, err := ArchiveProject("no-such-project", "", false, false); err == nil {
 			t.Error("ArchiveProject of a missing project succeeded")
 		}
 	})
+}
+
+func TestArchiveProject_Existing(t *testing.T) {
+	setupType(t, "existtype")
+	createProject(t, "guiexist", "existtype", "")
+
+	out := filepath.Join(t.TempDir(), "guiexist.tar.gz")
+	if err := os.WriteFile(out, []byte("keep me"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := ArchiveProject("guiexist", out, true, false)
+	if !errors.Is(err, ErrArchiveExists) || got != out {
+		t.Fatalf("ArchiveProject = %q, %v; want %q, ErrArchiveExists", got, err, out)
+	}
+	if data, _ := os.ReadFile(out); string(data) != "keep me" {
+		t.Error("existing file was changed without overwrite")
+	}
+	proj := project.NewProject("guiexist")
+	if err := proj.Open(); err != nil {
+		t.Fatal(err)
+	}
+	if proj.Status == project.StatusArchived {
+		t.Error("status set although nothing was archived")
+	}
+
+	if _, err := ArchiveProject("guiexist", out, false, true); err != nil {
+		t.Fatalf("ArchiveProject with overwrite: %v", err)
+	}
+	if data, _ := os.ReadFile(out); string(data) == "keep me" {
+		t.Error("overwrite did not replace the file")
+	}
+}
+
+func TestArchiveProject_Template(t *testing.T) {
+	setupType(t, "templtype")
+	createProject(t, "guitempl", "templtype", "")
+	dir := t.TempDir()
+
+	got, err := ArchiveProject("guitempl", filepath.Join(dir, "{{.Name}}-backup.tar.gz"), false, false)
+	if err != nil {
+		t.Fatalf("ArchiveProject: %v", err)
+	}
+	if want := filepath.Join(dir, "guitempl-backup.tar.gz"); got != want {
+		t.Errorf("archive = %q, want %q", got, want)
+	}
+
+	// a bad template is an error, not the end of the program
+	for _, bad := range []string{"{{x}}.tar.gz", "{{", "{{.NoSuchField}}.tar.gz"} {
+		if _, err := ArchiveProject("guitempl", filepath.Join(dir, bad), false, false); err == nil {
+			t.Errorf("ArchiveProject(%q) succeeded", bad)
+		}
+	}
+}
+
+func TestLoadProjects_Unreadable(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if err := os.WriteFile(filepath.Join(home, ".tmux.d"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	projects, err := LoadProjects()
+	if err == nil {
+		t.Error("LoadProjects succeeded on an unreadable session directory")
+	}
+	if projects == nil {
+		t.Error("LoadProjects returned a nil list")
+	}
 }

@@ -3,6 +3,7 @@
 package gui
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -161,7 +162,11 @@ func (u *ui) selectedName() string {
 
 // reload reads the projects again and selects project name, if present.
 func (u *ui) reload(name string) {
-	u.projects = LoadProjects()
+	projects, err := LoadProjects()
+	u.projects = projects
+	if err != nil {
+		dialog.ShowError(err, u.win)
+	}
 	u.list.Refresh()
 	u.list.UnselectAll()
 	u.selectProject(-1)
@@ -332,23 +337,34 @@ func (u *ui) showArchiveDialog() {
 	}
 	form := dialog.NewForm("Archive "+name, "Archive", "Cancel", items, func(ok bool) {
 		if ok {
-			u.archiveProject(name, file.Text, mark.Checked)
+			u.archiveProject(name, file.Text, mark.Checked, false)
 		}
 	}, u.win)
 	form.Resize(fyne.NewSize(560, 0))
 	form.Show()
 }
 
-// archiveProject archives project name in the background.
-func (u *ui) archiveProject(name, file string, markArchived bool) {
+// archiveProject archives project name in the background. When the
+// archive file exists and overwrite is false, it asks before replacing it.
+func (u *ui) archiveProject(name, file string, markArchived, overwrite bool) {
 	busy := u.busy(fmt.Sprintf("Archiving %s…", name))
 
 	var written string
 	var err error
 	u.runAsync(
-		func() { written, err = ArchiveProject(name, file, markArchived) },
+		func() { written, err = ArchiveProject(name, file, markArchived, overwrite) },
 		func() {
 			busy.Hide()
+			if errors.Is(err, ErrArchiveExists) {
+				dialog.ShowConfirm("Replace archive?",
+					fmt.Sprintf("%s already exists.\nDo you want to replace it?", written),
+					func(replace bool) {
+						if replace {
+							u.archiveProject(name, file, markArchived, true)
+						}
+					}, u.win)
+				return
+			}
 			u.reload(name)
 			if err != nil {
 				dialog.ShowError(fmt.Errorf("archiving %s: %w", name, err), u.win)

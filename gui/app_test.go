@@ -112,7 +112,7 @@ func TestUI_Archive(t *testing.T) {
 	u.list.Select(indexOf(t, u, "uiarchive"))
 
 	out := filepath.Join(t.TempDir(), "uiarchive.tar.gz")
-	u.archiveProject("uiarchive", out, true)
+	u.archiveProject("uiarchive", out, true, false)
 
 	if _, err := os.Stat(out); err != nil {
 		t.Fatalf("archive not written: %v", err)
@@ -154,5 +154,52 @@ func TestUI_Dialogs(t *testing.T) {
 	u.showArchiveDialog()
 	if overlays := u.win.Canvas().Overlays().List(); len(overlays) != 2 {
 		t.Errorf("got %d dialogs open, want 2", len(overlays))
+	}
+}
+
+func TestUI_ArchiveAsksBeforeReplacing(t *testing.T) {
+	setupType(t, "uireplacetype")
+	createProject(t, "uireplace", "uireplacetype", "")
+	u := newTestUI(t)
+	u.list.Select(indexOf(t, u, "uireplace"))
+
+	out := filepath.Join(t.TempDir(), "uireplace.tar.gz")
+	if err := os.WriteFile(out, []byte("keep me"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	u.archiveProject("uireplace", out, true, false)
+	if data, _ := os.ReadFile(out); string(data) != "keep me" {
+		t.Fatal("existing archive replaced without asking")
+	}
+	if n := len(u.win.Canvas().Overlays().List()); n != 1 {
+		t.Fatalf("got %d dialogs, want the replace question", n)
+	}
+	if u.status.Selected == project.StatusArchived {
+		t.Error("status set before the archive was written")
+	}
+
+	// what the dialog runs when the user answers yes
+	u.archiveProject("uireplace", out, true, true)
+	if data, _ := os.ReadFile(out); string(data) == "keep me" {
+		t.Error("archive not replaced after confirming")
+	}
+	if u.status.Selected != project.StatusArchived {
+		t.Errorf("status = %q, want archived", u.status.Selected)
+	}
+}
+
+func TestUI_ArchiveBadTemplateKeepsRunning(t *testing.T) {
+	setupType(t, "uitempltype")
+	createProject(t, "uitempl", "uitempltype", "")
+	u := newTestUI(t)
+	u.list.Select(indexOf(t, u, "uitempl"))
+
+	u.archiveProject("uitempl", filepath.Join(t.TempDir(), "{{x}}.tar.gz"), false, false)
+	if n := len(u.win.Canvas().Overlays().List()); n != 1 {
+		t.Errorf("got %d dialogs, want an error dialog", n)
+	}
+	if u.selectedName() != "uitempl" {
+		t.Errorf("selection lost: %q", u.selectedName())
 	}
 }
