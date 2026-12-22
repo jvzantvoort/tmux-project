@@ -32,7 +32,7 @@ jobs:
     - name: Install Fyne build dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y --no-install-recommends gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev
+        sudo apt-get install -y --no-install-recommends gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev
 
     # Not tracked by Dependabot: bump by hand (also in release.yml).
     # The gui tag adds the Fyne code to what is otherwise scanned.
