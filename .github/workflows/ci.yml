@@ -85,14 +85,20 @@ jobs:
   build:
     name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
     needs: test
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
+      fail-fast: false
       matrix:
-        goos: [linux, darwin]
-        goarch: [386, amd64, arm64]
-        exclude:
-          - goos: darwin
-            goarch: 386
+        # Builds with gui need cgo, so they run on a runner of their own
+        # platform; Ubuntu 22.04 keeps the required glibc at 2.35. The
+        # darwin/amd64 build is cross-compiled on Apple silicon. Keep this
+        # list the same as in release.yml.
+        include:
+          - { goos: linux,  goarch: amd64, runner: ubuntu-22.04,     gui: gui }
+          - { goos: linux,  goarch: arm64, runner: ubuntu-22.04-arm, gui: gui }
+          - { goos: linux,  goarch: 386,   runner: ubuntu-latest,    gui: '' }
+          - { goos: darwin, goarch: amd64, runner: macos-latest,     gui: gui }
+          - { goos: darwin, goarch: arm64, runner: macos-latest,     gui: gui }
     steps:
     - name: Check out code
       uses: actions/checkout@v7
@@ -105,12 +111,18 @@ jobs:
         go-version-file: 'go.mod'
         cache: true
 
+    - name: Install Fyne build dependencies
+      if: matrix.gui == 'gui' && matrix.goos == 'linux'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev
+
     # same build path as the release workflow
     - name: Build
-      run: ./build.sh buildr ${{ matrix.goos }} ${{ matrix.goarch }} "$GITHUB_WORKSPACE/build"
+      run: ./build.sh buildr ${{ matrix.goos }} ${{ matrix.goarch }} "$GITHUB_WORKSPACE/build" ${{ matrix.gui }}
 
     - name: Verify binary platforms
-      run: ./scripts/verify-binaries.sh ${{ matrix.goos }} ${{ matrix.goarch }} build/${{ matrix.goos }}.${{ matrix.goarch }}
+      run: ./scripts/verify-binaries.sh ${{ matrix.goos }} ${{ matrix.goarch }} build/${{ matrix.goos }}.${{ matrix.goarch }} ${{ matrix.gui }}
 
     - name: Upload build artifacts
       uses: actions/upload-artifact@v7

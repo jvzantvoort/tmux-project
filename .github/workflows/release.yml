@@ -46,14 +46,19 @@ jobs:
       attestations: write  # to store the build provenance attestation
 
     name: Release tmux-project
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       matrix:
-        goos: [linux, darwin]
-        goarch: [386, amd64, arm64]
-        exclude:
-          - goos: darwin
-            goarch: 386
+        # Builds with gui need cgo, so they run on a runner of their own
+        # platform; Ubuntu 22.04 keeps the required glibc at 2.35. The
+        # darwin/amd64 build is cross-compiled on Apple silicon. Keep this
+        # list the same as in ci.yml.
+        include:
+          - { goos: linux,  goarch: amd64, runner: ubuntu-22.04,     gui: gui }
+          - { goos: linux,  goarch: arm64, runner: ubuntu-22.04-arm, gui: gui }
+          - { goos: linux,  goarch: 386,   runner: ubuntu-latest,    gui: '' }
+          - { goos: darwin, goarch: amd64, runner: macos-latest,     gui: gui }
+          - { goos: darwin, goarch: arm64, runner: macos-latest,     gui: gui }
 
     steps:
       - name: Checkout code
@@ -73,6 +78,12 @@ jobs:
       - name: Download dependencies
         run: go mod download
 
+      - name: Install Fyne build dependencies
+        if: matrix.gui == 'gui' && matrix.goos == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev
+
       - name: Prepare build directory
         run: |
           mkdir -p build/${{ matrix.goos }}.${{ matrix.goarch }}
@@ -80,10 +91,10 @@ jobs:
       # build.sh sets GOOS and GOARCH itself
       - name: Build
         run: |
-          ./build.sh buildr ${{ matrix.goos }} ${{ matrix.goarch }} "$GITHUB_WORKSPACE/build"
+          ./build.sh buildr ${{ matrix.goos }} ${{ matrix.goarch }} "$GITHUB_WORKSPACE/build" ${{ matrix.gui }}
 
       - name: Verify binary platforms
-        run: ./scripts/verify-binaries.sh ${{ matrix.goos }} ${{ matrix.goarch }} build/${{ matrix.goos }}.${{ matrix.goarch }}
+        run: ./scripts/verify-binaries.sh ${{ matrix.goos }} ${{ matrix.goarch }} build/${{ matrix.goos }}.${{ matrix.goarch }} ${{ matrix.gui }}
 
       - name: Create package
         id: package
@@ -94,9 +105,15 @@ jobs:
           echo "name=${PACKAGE_NAME}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
+      # macOS runners may lack sha256sum; shasum writes the same format
       - name: Generate checksum
         run: |
-          sha256sum "${{ steps.package.outputs.name }}" > "${{ steps.package.outputs.name }}.sha256"
+          name="${{ steps.package.outputs.name }}"
+          if command -v sha256sum >/dev/null; then
+            sha256sum "${name}" > "${name}.sha256"
+          else
+            shasum -a 256 "${name}" > "${name}.sha256"
+          fi
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v4

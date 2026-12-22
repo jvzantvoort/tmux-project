@@ -154,10 +154,14 @@ list_gofiles() {
     popd >/dev/null 2>&1 || die "cannot changedir back"
 }
 
+# list_binaries prints the names of the commands below cmd/. It uses no
+# GNU-only options, so it also works on macOS.
 list_binaries() {
-    pushd "${C_SCRIPTDIR}" >/dev/null 2>&1 || die "cannot changedir to scriptdir"
-    find cmd -maxdepth 1 -mindepth 1 -type d -printf "%f\n"
-    popd >/dev/null 2>&1 || die "cannot changedir back"
+    local dir
+    for dir in "${C_SCRIPTDIR}"/cmd/*/; do
+        dir="${dir%/}"
+        printf "%s\n" "${dir##*/}"
+    done
 }
 
 __calcdest() {
@@ -389,24 +393,40 @@ do_buildr() {
     shift
     local dest
     local exitcode
+    local built
+    local gui="$1"
     printf "goos: %s\n" "${goos}"
     printf "goarch: %s\n" "${goarch}"
     printf "outputdir: %s\n" "${outputdir}"
+    printf "gui: %s\n" "${gui:-no}"
 
     exitcode=0
+    built=0
 
     while read -r target; do
+        built=$((built + 1))
         dest="${outputdir}/${goos}.${goarch}"
 
-        CGO_ENABLED=0 \
-            GOOS=${goos} GOARCH=${goarch} \
-            go build -ldflags "${LDFLAGS}" \
-            -trimpath \
-            -o "${dest}/${target}" "./cmd/${target}"
+        if [[ "${gui}" == "gui" && "${target}" == "tmux-project" ]]; then
+            # the GUI needs cgo, so it is built on a runner of this platform
+            # (or, for darwin, of the other macOS architecture)
+            CGO_ENABLED=1 \
+                GOOS=${goos} GOARCH=${goarch} \
+                go build -tags gui -ldflags "${LDFLAGS}" \
+                -trimpath \
+                -o "${dest}/${target}" "./cmd/${target}"
+        else
+            CGO_ENABLED=0 \
+                GOOS=${goos} GOARCH=${goarch} \
+                go build -ldflags "${LDFLAGS}" \
+                -trimpath \
+                -o "${dest}/${target}" "./cmd/${target}"
+        fi
         retv="$?"
         test_result "$retv" "    ${target}"
         [[ "${retv}" == "0" ]] || exitcode=$((exitcode + 1))
     done < <(list_binaries)
+    [[ "${built}" -gt 0 ]] || exitcode=1
     test_fatal "${exitcode}" "build results"
 
 }
