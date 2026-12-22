@@ -1,0 +1,55 @@
+name: Security
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  schedule:
+    # weekly, so new advisories for unchanged dependencies are noticed
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    steps:
+    - name: Check out code
+      uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - name: Set up Go
+      uses: actions/setup-go@v7
+      with:
+        go-version-file: 'go.mod'
+        cache: true
+
+    # loading the gui packages runs cgo, which needs these headers
+    - name: Install Fyne build dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev libwayland-dev
+
+    # Not tracked by Dependabot: bump by hand (also in release.yml).
+    # The gui tag adds the Fyne code to what is otherwise scanned.
+    - name: Run govulncheck
+      run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -tags gui ./...
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+    - name: Check out code
+      uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - name: Review dependency changes
+      uses: actions/dependency-review-action@v5
+      with:
+        fail-on-severity: moderate

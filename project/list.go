@@ -12,7 +12,18 @@ import (
 	"github.com/olekukonko/tablewriter"
 )
 
+// ListConfigs is ProjectNames for the command line: it exits on an error.
 func ListConfigs() []string {
+	retv, err := ProjectNames()
+	if err != nil {
+		utils.Fatalf("%s", err)
+	}
+	return retv
+}
+
+// ProjectNames returns the names of the projects in the session
+// directory, creating that directory when it does not exist.
+func ProjectNames() ([]string, error) {
 	retv := []string{}
 	suffix := ".json"
 
@@ -22,12 +33,11 @@ func ListConfigs() []string {
 		// If directory doesn't exist, create it and return empty list
 		if os.IsNotExist(err) {
 			if err := os.MkdirAll(inputdir, 0750); err != nil {
-				utils.Fatalf("failed to create session directory: %s", err)
+				return nil, fmt.Errorf("failed to create session directory: %w", err)
 			}
-			return retv
+			return retv, nil
 		}
-		utils.Fatalf("%s", err)
-		return retv
+		return nil, err
 	}
 	for _, target := range targets {
 		target_name := target.Name()
@@ -37,7 +47,7 @@ func ListConfigs() []string {
 			retv = append(retv, strings.TrimSuffix(target_name, suffix))
 		}
 	}
-	return retv
+	return retv, nil
 }
 
 func GenerateListOfMaps() []map[string]string {

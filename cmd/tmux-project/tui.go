@@ -23,15 +23,7 @@ const (
 )
 
 // Status options for dropdown
-var statusOptions = []string{
-	"in progress",
-	"to do",
-	"in review",
-	"completed",
-	"inactive",
-	"archived",
-	"parked",
-}
+var statusOptions = project.StatusOptions
 
 // readOnlyFields are the edit fields that cannot be changed in the TUI:
 // renaming a project or moving its directory also involves the session

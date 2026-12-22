@@ -29,21 +29,28 @@ func GetScriptContent(name string) string {
 
 }
 
-// buildConfig construct the text from the template definition and arguments.
-func (proj Project) Parse(templatestring string) string {
+// ParseTemplate fills in templatestring with the fields of the project.
+func (proj Project) ParseTemplate(templatestring string) (string, error) {
+	tmpl, err := template.New("project").Parse(templatestring)
+	if err != nil {
+		return "", err
+	}
 
 	buf := new(bytes.Buffer)
+	if err := tmpl.Execute(buf, proj); err != nil {
+		return "", err
+	}
+	return buf.String(), nil
+}
 
+// Parse is ParseTemplate for the command line: it exits on an error.
+func (proj Project) Parse(templatestring string) string {
 	utils.LogStart()
 	defer utils.LogEnd()
 
-	tmpl, err := template.New("project").Parse(templatestring)
+	retv, err := proj.ParseTemplate(templatestring)
 	utils.ErrorExit(err)
-
-	err = tmpl.Execute(buf, proj)
-	utils.ErrorExit(err)
-
-	return buf.String()
+	return retv
 }
 
 func (proj Project) LoadFile(target string) (string, error) {

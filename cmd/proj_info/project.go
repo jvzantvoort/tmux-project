@@ -25,6 +25,10 @@ func DirDepthMap(projdir string) (map[string]int, error) {
 		err := inerr
 		if err != nil {
 			utils.Errorf("this passed an error: %q", err)
+			if fi == nil {
+				// nothing to inspect, e.g. projdir does not exist
+				return nil
+			}
 		}
 
 		curdepth := strings.Count(path, string(os.PathSeparator)) - reldepth - 1 // -1 to not count the project directory itself
@@ -85,6 +89,7 @@ func findAllProjects(projdir string, depth int, chapters project.Chapters) []Pro
 	defer utils.LogEnd()
 
 	var wg sync.WaitGroup
+	var mu sync.Mutex
 
 	dirnames, _ := walkAllProjects(projdir, depth)
 
@@ -101,7 +106,9 @@ func findAllProjects(projdir string, depth int, chapters project.Chapters) []Pro
 		go func(obj ProjectDef) {
 			defer wg.Done()
 			obj.Init(chapters)
+			mu.Lock()
 			retv = append(retv, obj)
+			mu.Unlock()
 		}(obj)
 
 	}

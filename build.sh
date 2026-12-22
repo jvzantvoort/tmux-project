@@ -19,6 +19,7 @@ Development:
 
 Build:
     build
+    buildgui
     buildr
     update
     install
@@ -342,6 +343,17 @@ do_build() {
     action_dependencies
     action_build "$(go env GOOS)" "$(go env GOARCH)"
 }
+# The GUI needs cgo and the OpenGL and X11 development files, so it is
+# only built for this platform, and only into tmux-project.
+do_buildgui() {
+    local dest
+    print_title "build tmux-project with gui"
+    dest="$(__calcdest "$(go env GOOS)" "$(go env GOARCH)" "tmux-project")"
+    CGO_ENABLED=1 go build -tags gui -ldflags "${LDFLAGS}" \
+        -o "${dest}" ./cmd/tmux-project
+    test_fatal "$?" "    tmux-project (gui)"
+}
+
 do_buildr() {
     shift
     local goos="$1"
@@ -398,6 +410,7 @@ case "$1" in
 fmt) do_fmt ;;
 tags) do_tags ;;
 build) do_build ;;
+buildgui) do_buildgui ;;
 buildr) do_buildr "$@" ;;
 update) do_dependencies ;;
 install) do_install ;;

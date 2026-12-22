@@ -38,9 +38,11 @@ func (t *TarArchive) AddSymlink(linkName, target string) {
 }
 
 // AddFiles adds a list of files and symlinks to the tar.gz archive by scanning the provided paths.
-func (t *TarArchive) AddFiles(paths []string) {
+func (t *TarArchive) AddFiles(paths []string) error {
 	targets, links, err := FindFiles(paths)
-	utils.ErrorExit(err)
+	if err != nil {
+		return err
+	}
 	for _, target := range targets {
 		t.AddFile(target)
 	}
@@ -48,6 +50,7 @@ func (t *TarArchive) AddFiles(paths []string) {
 	for linkName, target := range links {
 		t.AddSymlink(linkName, target)
 	}
+	return nil
 }
 
 // CreateArchive creates the tar.gz archive with the added files and symlinks.

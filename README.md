@@ -43,6 +43,8 @@ Christmas holiday and I have nothing better to do.
 - optional: `jq`, to load settings shared by all projects of a type
 - optional: [tmux-themepack](https://github.com/jimeh/tmux-themepack) in
   `~/.tmux.d/tmux-themepack`, used by the default tmux configuration
+- optional: cgo with the OpenGL and X11 development files, to build the
+  desktop GUI (`tmux-project gui`), see [COMMANDS.md](COMMANDS.md#desktop-gui)
 
 ## Installation
 
@@ -58,6 +60,12 @@ As root the binaries go to `/usr/local/bin`, otherwise to `$GOBIN` or
 `~/bin`. Alternatively download a `tmux-project.<version>.<os>.<arch>.tar.gz`
 from the [releases](https://github.com/jvzantvoort/tmux-project/releases),
 check it against its `.sha256` file and unpack it somewhere in your `PATH`.
+Releases also carry a build provenance attestation, which proves the archive
+was built by this repository's release workflow:
+
+```sh
+gh attestation verify tmux-project.<version>.<os>.<arch>.tar.gz --repo jvzantvoort/tmux-project
+```
 
 Once installed, `tmux-project update` replaces the binaries with the latest
 release.
@@ -183,6 +191,8 @@ Go [templates](https://pkg.go.dev/text/template). Available fields:
 ```sh
 go test -race ./...          # tests, they never touch your real ~/.tmux.d
 ./build.sh build             # build for this platform into build/
+./build.sh buildgui          # tmux-project with the desktop GUI (needs cgo)
+go test -race -tags gui ./gui/   # GUI tests, headless
 ./build.sh check             # go vet, golangci-lint and staticcheck
 ./build.sh buildr linux arm64 /tmp/out   # what the release workflow runs
 ```
