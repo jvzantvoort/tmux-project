@@ -64,9 +64,7 @@ func Names() ([]string, error) {
 
 	retv := []string{}
 	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
+		// os.Stat follows symlinks, so a symlinked type directory counts
 		if _, err := os.Stat(filepath.Join(config.ConfigDir(), entry.Name(), "config.yml")); err == nil {
 			retv = append(retv, entry.Name())
 		}

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/jvzantvoort/tmux-project/config"
@@ -42,5 +43,30 @@ func TestNames_NoConfigDir(t *testing.T) {
 	}
 	if len(got) != 0 {
 		t.Errorf("Names = %v, want empty", got)
+	}
+}
+
+func TestNames_Symlink(t *testing.T) {
+	// a type kept elsewhere, e.g. in a dotfiles repository, and linked in
+	real := t.TempDir()
+	ptc := ProjectTypeConfig{ProjectType: "linked", ProjectTypeDir: real}
+	if err := ptc.Setup(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(config.ConfigDir(), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(config.ConfigDir(), "linked")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Remove(link) })
+
+	got, err := Names()
+	if err != nil {
+		t.Fatalf("Names: %v", err)
+	}
+	if !slices.Contains(got, "linked") {
+		t.Errorf("Names = %v, want the symlinked type in it", got)
 	}
 }
