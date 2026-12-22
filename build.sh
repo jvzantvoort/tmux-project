@@ -389,20 +389,32 @@ do_buildr() {
     shift
     local dest
     local exitcode
+    local gui="$1"
     printf "goos: %s\n" "${goos}"
     printf "goarch: %s\n" "${goarch}"
     printf "outputdir: %s\n" "${outputdir}"
+    printf "gui: %s\n" "${gui:-no}"
 
     exitcode=0
 
     while read -r target; do
         dest="${outputdir}/${goos}.${goarch}"
 
-        CGO_ENABLED=0 \
-            GOOS=${goos} GOARCH=${goarch} \
-            go build -ldflags "${LDFLAGS}" \
-            -trimpath \
-            -o "${dest}/${target}" "./cmd/${target}"
+        if [[ "${gui}" == "gui" && "${target}" == "tmux-project" ]]; then
+            # the GUI needs cgo, so it is built on a runner of this platform
+            # (or, for darwin, of the other macOS architecture)
+            CGO_ENABLED=1 \
+                GOOS=${goos} GOARCH=${goarch} \
+                go build -tags gui -ldflags "${LDFLAGS}" \
+                -trimpath \
+                -o "${dest}/${target}" "./cmd/${target}"
+        else
+            CGO_ENABLED=0 \
+                GOOS=${goos} GOARCH=${goarch} \
+                go build -ldflags "${LDFLAGS}" \
+                -trimpath \
+                -o "${dest}/${target}" "./cmd/${target}"
+        fi
         retv="$?"
         test_result "$retv" "    ${target}"
         [[ "${retv}" == "0" ]] || exitcode=$((exitcode + 1))

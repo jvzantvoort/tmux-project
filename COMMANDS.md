@@ -151,10 +151,11 @@ Opens a window that lists the projects. From it you can:
   next to the project directory) and choose whether its status becomes
   `archived`
 
-The GUI is built with [Fyne](https://fyne.io), which needs cgo and the
-OpenGL, X11 and Wayland development files, so the release binaries do not
-include it: there `tmux-project gui` prints how to rebuild. Build it
-yourself:
+The GUI is built with [Fyne](https://fyne.io), which needs cgo. The Linux
+amd64 and arm64 and the macOS releases include it; see the README for the
+libraries it needs on Linux. The linux/386 release does not: there
+`tmux-project gui` prints how to rebuild. Building it yourself needs the
+OpenGL, X11 and Wayland development files:
 
 ```sh
 ./build.sh build                 # includes the GUI when it can be built

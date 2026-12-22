@@ -70,6 +70,22 @@ gh attestation verify tmux-project.<version>.<os>.<arch>.tar.gz --repo jvzantvoo
 Once installed, `tmux-project update` replaces the binaries with the latest
 release.
 
+The `tmux-project` binary of the Linux amd64 and arm64 and the macOS
+releases includes the desktop GUI (`tmux-project gui`). On Linux it is
+linked to the desktop libraries, so it only starts where they are installed,
+also for commands that do not use the GUI, and it needs glibc 2.35 or newer:
+
+- Debian and Ubuntu: `libgl1 libx11-6 libxrandr2 libxxf86vm1 libxi6
+  libxcursor1 libxinerama1 libwayland-client0 libwayland-cursor0
+  libwayland-egl1 libxkbcommon0`
+- Fedora and RHEL: `mesa-libGL libX11 libXrandr libXxf86vm libXi libXcursor
+  libXinerama libwayland-client libwayland-cursor libwayland-egl
+  libxkbcommon`
+
+On a server without them, build from source with `NOGUI=1 ./build.sh build`.
+The linux/386 release has no GUI and, like `resume` and `proj_info` on every
+platform, is a static binary that runs anywhere.
+
 A release contains three binaries:
 
 | Binary         | Purpose                                              |

@@ -1,13 +1,16 @@
 #!/bin/bash
 #
-#  verify-binaries.sh <goos> <goarch> <directory>
+#  verify-binaries.sh <goos> <goarch> <directory> [gui]
 #
 #  Fails when a Go binary in <directory> is not built for <goos>/<goarch>.
+#  With gui, tmux-project must have the desktop GUI and the other binaries
+#  must not use cgo; without it, no binary may use cgo.
 #
 
 goos="$1"
 goarch="$2"
 directory="$3"
+gui="$4"
 
 if [[ -z "${goos}" || -z "${goarch}" || ! -d "${directory}" ]]; then
   echo "USAGE: $0 <goos> <goarch> <directory>" >&2
@@ -31,6 +34,19 @@ for binary in "${directory}"/*; do
   echo "${binary}: ${bin_goos}/${bin_goarch}"
   if [[ "${bin_goos}" != "${goos}" || "${bin_goarch}" != "${goarch}" ]]; then
     echo "::error file=${binary}::built for ${bin_goos}/${bin_goarch}, expected ${goos}/${goarch}"
+    fail=1
+  fi
+
+  bin_tags="$(build_setting "${binary}" -tags)"
+  bin_cgo="$(build_setting "${binary}" CGO_ENABLED)"
+  echo "${binary}: tags '${bin_tags}', CGO_ENABLED=${bin_cgo}"
+  if [[ "${gui}" == "gui" && "$(basename "${binary}")" == "tmux-project" ]]; then
+    if [[ ",${bin_tags}," != *",gui,"* || "${bin_cgo}" != "1" ]]; then
+      echo "::error file=${binary}::built without the GUI"
+      fail=1
+    fi
+  elif [[ "${bin_cgo}" != "0" ]]; then
+    echo "::error file=${binary}::built with cgo, expected a static binary"
     fail=1
   fi
 done
