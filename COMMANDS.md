@@ -137,6 +137,33 @@ tmux-project tui
 Browse projects and edit their description, type and status. Press `?` in
 the TUI for the keys.
 
+## Desktop GUI
+
+```sh
+tmux-project gui
+```
+
+Opens a window that lists the projects. From it you can:
+
+- create a project: press `+`, give its name, type and description
+- update a project: change its description or status and press Save
+- archive a project: press Archive, pick the `.tar.gz` file (by default
+  next to the project directory) and choose whether its status becomes
+  `archived`
+
+The GUI is built with [Fyne](https://fyne.io), which needs cgo and the
+OpenGL and X11 development files, so the release binaries do not include
+it: there `tmux-project gui` prints how to rebuild. Build it yourself with:
+
+```sh
+./build.sh buildgui                      # or: go build -tags gui ./cmd/tmux-project
+```
+
+On Debian and Ubuntu install `gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev`
+first; on Fedora and RHEL `gcc libX11-devel libXcursor-devel libXrandr-devel
+libXinerama-devel libXi-devel libXxf86vm-devel mesa-libGL-devel`. On macOS
+the Xcode command line tools are enough.
+
 ## Updates and version
 
 ```sh

@@ -49,6 +49,39 @@ jobs:
         flags: unittests
         fail_ci_if_error: false
 
+  gui:
+    name: GUI (Fyne)
+    runs-on: ubuntu-latest
+    steps:
+    - name: Check out code
+      uses: actions/checkout@v7
+
+    - name: Set up Go
+      uses: actions/setup-go@v7
+      with:
+        go-version-file: 'go.mod'
+        cache: true
+
+    - name: Install Fyne build dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev
+
+    - name: Run go vet
+      run: go vet -tags gui ./...
+
+    - name: Run tests
+      run: go test -race -tags gui ./gui/... ./cmd/...
+
+    - name: Build
+      run: go build -tags gui -o /dev/null ./cmd/tmux-project
+
+    - name: Run golangci-lint
+      uses: golangci/golangci-lint-action@v9
+      with:
+        version: v2.12.2
+        args: --timeout=5m --build-tags=gui
+
   build:
     name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
     needs: test

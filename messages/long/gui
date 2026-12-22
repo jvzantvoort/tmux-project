@@ -1,0 +1,19 @@
+Open a desktop window for managing tmux-project projects.
+
+The window lists the projects. Select one to see its directory, type,
+creation time and last activity, and to:
+  - change its description and status, then press Save
+  - archive it to a .tar.gz file, by default next to its directory,
+    and optionally set its status to "archived"
+
+Press + in the toolbar to create a project from one of the project types,
+and the refresh button to read the projects again.
+
+The GUI needs a binary built with the "gui" build tag, which requires cgo
+and the OpenGL and X11 development files:
+
+  go build -tags gui ./cmd/tmux-project
+
+Examples:
+  tmux-project gui          # Open the window
+  tmux-project gui -v       # Open it with verbose logging

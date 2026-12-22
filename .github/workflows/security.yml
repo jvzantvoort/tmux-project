@@ -28,9 +28,16 @@ jobs:
         go-version-file: 'go.mod'
         cache: true
 
-    # Not tracked by Dependabot: bump by hand (also in release.yml)
+    # loading the gui packages runs cgo, which needs these headers
+    - name: Install Fyne build dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends gcc libgl1-mesa-dev xorg-dev libxkbcommon-dev
+
+    # Not tracked by Dependabot: bump by hand (also in release.yml).
+    # The gui tag adds the Fyne code to what is otherwise scanned.
     - name: Run govulncheck
-      run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+      run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -tags gui ./...
 
   dependency-review:
     name: Dependency review
