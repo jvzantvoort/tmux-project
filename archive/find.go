@@ -8,7 +8,8 @@ import (
 	"github.com/jvzantvoort/tmux-project/utils"
 )
 
-// FindFiles walks through the given targets and returns a slice of all found non-directory targets.
+// FindFiles walks through the given targets and returns a slice of all found files and empty directories.
+// Other directories are implied by what they contain.
 // It also returns a map of symlinks found, mapping the symlink path to its target.
 func FindFiles(targets []string) ([]string, map[string]string, error) {
 	utils.LogStart()
@@ -23,13 +24,23 @@ func FindFiles(targets []string) ([]string, map[string]string, error) {
 				return err
 			}
 
-			if info.Mode()&os.ModeSymlink != 0 {
+			switch {
+			case info.Mode()&os.ModeSymlink != 0:
 				linkTarget, err := os.Readlink(path)
 				if err != nil {
 					return err
 				}
 				links[path] = linkTarget
-			} else if !info.IsDir() {
+			case info.IsDir():
+				entries, err := os.ReadDir(path)
+				if err != nil {
+					return err
+				}
+				if len(entries) == 0 {
+					utils.Debugf("add empty directory: %s", path)
+					files = append(files, path)
+				}
+			default:
 				utils.Debugf("add target: %s", path)
 				files = append(files, path)
 			}

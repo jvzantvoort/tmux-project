@@ -3,6 +3,7 @@ package archive
 
 import (
 	"archive/tar"
+	"cmp"
 	"compress/gzip"
 	"fmt"
 	"io"
@@ -54,36 +55,32 @@ func (t *TarArchive) AddFiles(paths []string) error {
 }
 
 // CreateArchive creates the tar.gz archive with the added files and symlinks.
+// If it returns an error the archive is missing or incomplete.
 func (t *TarArchive) CreateArchive() error {
 	utils.LogStart()
 	defer utils.LogEnd()
-	// Create the output file
+
 	outFile, err := os.Create(t.OutputFile)
 	if err != nil {
 		return fmt.Errorf("error creating output file: %w", err)
 	}
-	defer func() {
-		if cerr := outFile.Close(); cerr != nil {
-			utils.Errorf("failed to close output file: %s", cerr)
-		}
-	}()
+	if err := cmp.Or(t.write(outFile), outFile.Close()); err != nil {
+		return fmt.Errorf("error writing %s: %w", t.OutputFile, err)
+	}
+	return nil
+}
 
-	// Create a new gzip writer
-	gzipWriter := gzip.NewWriter(outFile)
-	defer func() {
-		if cerr := gzipWriter.Close(); cerr != nil {
-			utils.Errorf("failed to close gzip writer: %s", cerr)
-		}
-	}()
-
-	// Create a new tar writer
+// write writes the compressed archive to w. Closing the writers writes what
+// is still buffered, so that can fail as well, e.g. when the disk is full.
+// It returns the first error, as the later ones are a result of it.
+func (t *TarArchive) write(w io.Writer) error {
+	gzipWriter := gzip.NewWriter(w)
 	tarWriter := tar.NewWriter(gzipWriter)
-	defer func() {
-		if cerr := tarWriter.Close(); cerr != nil {
-			utils.Errorf("failed to close tar writer: %s", cerr)
-		}
-	}()
+	return cmp.Or(t.addEntries(tarWriter), tarWriter.Close(), gzipWriter.Close())
+}
 
+// addEntries adds the files and symlinks to the given tar writer.
+func (t *TarArchive) addEntries(tarWriter *tar.Writer) error {
 	// Add files to the tar archive
 	for _, file := range t.Targets {
 		if err := t.addFileToTar(tarWriter, file); err != nil {
@@ -108,7 +105,7 @@ func entryName(path string) string {
 	return strings.TrimLeft(filepath.ToSlash(path), "/")
 }
 
-// addFileToTar adds a file to the given tar writer.
+// addFileToTar adds a file, or a directory without its content, to the given tar writer.
 func (t *TarArchive) addFileToTar(tarWriter *tar.Writer, filePath string) error {
 	file, err := os.Open(filePath) // #nosec G304 - controlled path from caller
 	if err != nil {
@@ -135,12 +132,19 @@ func (t *TarArchive) addFileToTar(tarWriter *tar.Writer, filePath string) error 
 	// must provide real name
 	// (see https://golang.org/src/archive/tar/common.go?#L626)
 	header.Name = entryName(filePath)
+	if info.IsDir() {
+		header.Name += "/"
+	}
 	utils.Debugf("header.Name: %s", header.Name)
 
 	// Write the tar header
 	err = tarWriter.WriteHeader(header)
 	if err != nil {
 		return err
+	}
+
+	if info.IsDir() {
+		return nil
 	}
 
 	// Copy the file data to the tar writer
