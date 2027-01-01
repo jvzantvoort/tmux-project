@@ -108,7 +108,7 @@ func entryName(path string) string {
 	return strings.TrimLeft(filepath.ToSlash(path), "/")
 }
 
-// addFileToTar adds a file to the given tar writer.
+// addFileToTar adds a file, or a directory without its content, to the given tar writer.
 func (t *TarArchive) addFileToTar(tarWriter *tar.Writer, filePath string) error {
 	file, err := os.Open(filePath) // #nosec G304 - controlled path from caller
 	if err != nil {
@@ -135,12 +135,19 @@ func (t *TarArchive) addFileToTar(tarWriter *tar.Writer, filePath string) error 
 	// must provide real name
 	// (see https://golang.org/src/archive/tar/common.go?#L626)
 	header.Name = entryName(filePath)
+	if info.IsDir() {
+		header.Name += "/"
+	}
 	utils.Debugf("header.Name: %s", header.Name)
 
 	// Write the tar header
 	err = tarWriter.WriteHeader(header)
 	if err != nil {
 		return err
+	}
+
+	if info.IsDir() {
+		return nil
 	}
 
 	// Copy the file data to the tar writer

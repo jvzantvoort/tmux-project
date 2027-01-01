@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -38,6 +39,8 @@ func readArchive(t *testing.T, path string) map[string]string {
 		switch hdr.Typeflag {
 		case tar.TypeSymlink:
 			entries[hdr.Name] = "->" + hdr.Linkname
+		case tar.TypeDir:
+			entries[hdr.Name] = "dir"
 		case tar.TypeReg:
 			data, err := io.ReadAll(tr)
 			if err != nil {
@@ -114,6 +117,35 @@ func TestCreateArchive_RoundTrip(t *testing.T) {
 		if filepath.IsAbs(name) {
 			t.Errorf("entry %q is absolute", name)
 		}
+	}
+}
+
+// A git repository without its empty directories, such as refs after a
+// git gc, is not recognised as a repository.
+func TestCreateArchive_EmptyDirectories(t *testing.T) {
+	src := t.TempDir()
+	empty := filepath.Join(src, ".git", "refs", "heads")
+	if err := os.MkdirAll(empty, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	head := filepath.Join(src, ".git", "HEAD")
+	if err := os.WriteFile(head, []byte("ref"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	out := filepath.Join(t.TempDir(), "out.tar.gz")
+	ta := NewTarArchive(out)
+	if err := ta.AddFiles([]string{src}); err != nil {
+		t.Fatalf("AddFiles: %v", err)
+	}
+	if err := ta.CreateArchive(); err != nil {
+		t.Fatalf("CreateArchive: %v", err)
+	}
+
+	got := readArchive(t, out)
+	want := map[string]string{entryName(empty) + "/": "dir", entryName(head): "ref"}
+	if !maps.Equal(got, want) {
+		t.Errorf("archive = %v, want %v", got, want)
 	}
 }
 
