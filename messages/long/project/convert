@@ -1,0 +1,8 @@
+Make workspaces (https://github.com/jvzantvoort/workspace) of existing
+projects.
+
+The directory .workspace is added to the project directory and the workspace
+is registered. Nothing is moved or removed, and the project keeps working as
+before. The git repositories in the directory are listed in
+.workspace/repos.lst. Repositories without a remote "origin", submodules,
+worktrees and hidden directories are left out.

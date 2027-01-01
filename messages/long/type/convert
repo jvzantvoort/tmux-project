@@ -1,0 +1,6 @@
+Create new projects of this type as workspaces.
+
+The root and repos of the project type move to a new workspace template in
+~/.config/workspace/templates. Its targets and setup actions stay where they
+are. The original config.yml is kept as config.yml.orig. Existing projects
+are not changed, see "project convert".
