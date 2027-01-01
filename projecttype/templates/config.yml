@@ -4,6 +4,8 @@ description: PROJECTTYPE
 root: "directory"
 directory: "{{.HomeDir}}/{{.ProjectType}}/{{.Name}}"
 pattern: ^.*$
+# create the directory from this workspace template
+# workspace: default
 setupactions:
   - echo {{.Name}}
 repos: []

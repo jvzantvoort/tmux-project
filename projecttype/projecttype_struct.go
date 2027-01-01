@@ -30,4 +30,5 @@ type ProjectTypeConfig struct {
 	ConfigFile     string   `yaml:"-"`
 	ConfigDir      string   `yaml:"-"`
 	Root           string   `yaml:"root"`
+	Workspace      string   `yaml:"workspace,omitempty"` // workspace template to create the directory from
 }
