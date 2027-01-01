@@ -68,7 +68,7 @@ gh attestation verify tmux-project.<version>.<os>.<arch>.tar.gz --repo jvzantvoo
 ```
 
 Once installed, `tmux-project update` replaces the binaries with the latest
-release.
+1.x release. It does not move to a newer major version.
 
 The `tmux-project` binary of the Linux amd64 and arm64 and the macOS
 releases includes the desktop GUI (`tmux-project gui`). On Linux it is

@@ -11,7 +11,8 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-// Execute checks for updates and installs the latest version if available.
+// Execute checks for updates and installs the latest version within Major if
+// available.
 // If forceUpdate is true, it will update even if already on the latest version.
 func Execute(forceUpdate bool) error {
 	currentVersion := version.GetVersion().Short()
@@ -31,7 +32,7 @@ func Execute(forceUpdate bool) error {
 			return fmt.Errorf("cannot parse version of latest release %s", release.TagName)
 		}
 		if compareVersions(current, latest) >= 0 {
-			log.Infof("already running the latest version (%s)", currentVersion)
+			log.Infof("already running the latest %d.x version (%s)", Major, currentVersion)
 			return nil
 		}
 	}

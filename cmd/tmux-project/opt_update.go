@@ -13,7 +13,7 @@ var (
 var updateCmd = &cobra.Command{
 	Use:   "update",
 	Short: "Update tmux-project from GitHub",
-	Long:  "Download and install the latest version of tmux-project from GitHub",
+	Long:  "Download and install the latest 1.x version of tmux-project from GitHub",
 	RunE:  runUpdate,
 	// errors are about the update, not about how the command was used
 	SilenceUsage: true,

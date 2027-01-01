@@ -180,10 +180,11 @@ tmux-project update [-f]
 tmux-project version
 ```
 
-`update` downloads the latest release for this platform from GitHub,
+`update` downloads the latest 1.x release for this platform from GitHub,
 verifies its sha256 checksum and replaces the installed binaries. It does
 nothing when the latest version is already installed. Development builds
-are only replaced with `-f, --force`.
+are only replaced with `-f, --force`. Newer major versions are never
+installed by `update`; install those as described in the README.
 
 ## proj_info
 
