@@ -8,6 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 )
 
@@ -169,5 +170,36 @@ func TestCreateArchive_BadOutput(t *testing.T) {
 	ta := NewTarArchive(filepath.Join(t.TempDir(), "no", "such", "dir", "out.tar.gz"))
 	if err := ta.CreateArchive(); err == nil {
 		t.Fatal("expected error for unwritable output path")
+	}
+}
+
+// fullDisk fails once more than free bytes are written
+type fullDisk struct{ free int }
+
+func (d *fullDisk) Write(p []byte) (int, error) {
+	if len(p) > d.free {
+		return 0, syscall.ENOSPC
+	}
+	d.free -= len(p)
+	return len(p), nil
+}
+
+// The content is small enough to stay buffered until the writers are closed:
+// only the gzip header is written before that.
+func TestWrite_FailsOnClose(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, []byte("data"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ta := NewTarArchive("unused.tar.gz")
+	ta.AddFile(file)
+
+	gzipHeader := 10
+	tarWriter := tar.NewWriter(gzip.NewWriter(&fullDisk{free: gzipHeader}))
+	if err := ta.addEntries(tarWriter); err != nil {
+		t.Fatalf("addEntries = %v, should only fail on close", err)
+	}
+	if err := ta.write(&fullDisk{free: gzipHeader}); !errors.Is(err, syscall.ENOSPC) {
+		t.Errorf("write = %v, want %v", err, syscall.ENOSPC)
 	}
 }
