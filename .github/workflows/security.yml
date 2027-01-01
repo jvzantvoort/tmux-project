@@ -2,7 +2,7 @@ name: Security
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, 'release/**' ]
   pull_request:
   schedule:
     # weekly, so new advisories for unchanged dependencies are noticed
