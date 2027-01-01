@@ -10,7 +10,7 @@ import (
 	"github.com/jvzantvoort/tmux-project/version"
 )
 
-// serveRelease points releaseURL at a test server answering with status
+// serveRelease points releasesURL at a test server answering with status
 // and body for the duration of the test.
 func serveRelease(t *testing.T, status int, body string) {
 	t.Helper()
@@ -23,9 +23,9 @@ func serveRelease(t *testing.T, status int, body string) {
 	}))
 	t.Cleanup(srv.Close)
 
-	orig := releaseURL
-	releaseURL = srv.URL
-	t.Cleanup(func() { releaseURL = orig })
+	orig := releasesURL
+	releasesURL = srv.URL
+	t.Cleanup(func() { releasesURL = orig })
 }
 
 func setVersion(t *testing.T, v string) {
@@ -35,14 +35,14 @@ func setVersion(t *testing.T, v string) {
 	t.Cleanup(func() { version.Version = orig })
 }
 
-const releaseJSON = `{
+const releaseJSON = `[{
   "tag_name": "tmux-project-1.2.3",
   "name": "1.2.3",
   "assets": [
     {"name": "tmux-project.linux.amd64.tar.gz", "browser_download_url": "https://example.invalid/a"},
     {"name": "tmux-project.linux.amd64.tar.gz.sha256", "browser_download_url": "https://example.invalid/a.sha256"}
   ]
-}`
+}]`
 
 func TestGetLatestRelease(t *testing.T) {
 	serveRelease(t, http.StatusOK, releaseJSON)
@@ -77,9 +77,9 @@ func TestGetLatestRelease_Errors(t *testing.T) {
 		srv := httptest.NewServer(http.NotFoundHandler())
 		url := srv.URL
 		srv.Close()
-		orig := releaseURL
-		releaseURL = url
-		t.Cleanup(func() { releaseURL = orig })
+		orig := releasesURL
+		releasesURL = url
+		t.Cleanup(func() { releasesURL = orig })
 		if _, err := getLatestRelease(); err == nil {
 			t.Error("expected connection error")
 		}
@@ -117,11 +117,54 @@ func TestExecute_FetchError(t *testing.T) {
 	}
 }
 
-func TestExecute_UnparsableRelease(t *testing.T) {
-	serveRelease(t, http.StatusOK, `{"tag_name": "nightly"}`)
+func TestExecute_NoRelease(t *testing.T) {
+	serveRelease(t, http.StatusOK, `[{"tag_name": "nightly"}, {"tag_name": "tmux-project-2.0.0"}]`)
 	setVersion(t, "1.0.0")
-	if err := Execute(false); err == nil {
-		t.Error("expected error for unparsable release tag")
+	if err := Execute(false); err == nil || !strings.Contains(err.Error(), "no 1.x release") {
+		t.Errorf("Execute = %v, want no 1.x release", err)
+	}
+}
+
+func TestGetLatestRelease_StaysOnMajor(t *testing.T) {
+	serveRelease(t, http.StatusOK, `[
+		{"tag_name": "tmux-project-2.1.0"},
+		{"tag_name": "tmux-project-1.4.0", "draft": true},
+		{"tag_name": "tmux-project-1.3.0", "prerelease": true},
+		{"tag_name": "tmux-project-1.0.2"},
+		{"tag_name": "tmux-project-10.0.0"},
+		{"tag_name": "tmux-project-1.0.10"},
+		{"tag_name": "tmux-project-1.0.9"},
+		{"tag_name": "tmux-project-0.21.0"}]`)
+	release, err := getLatestRelease()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if release.TagName != "tmux-project-1.0.10" {
+		t.Errorf("TagName = %q, want the highest 1.x", release.TagName)
+	}
+}
+
+// the 1.x releases can be preceded by many newer ones
+func TestGetLatestRelease_Pages(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("page") == "1" {
+			page := strings.Repeat(`{"tag_name": "tmux-project-2.0.0"},`, releasesPerPage)
+			_, _ = w.Write([]byte("[" + strings.TrimSuffix(page, ",") + "]"))
+			return
+		}
+		_, _ = w.Write([]byte(`[{"tag_name": "tmux-project-1.0.1"}]`))
+	}))
+	t.Cleanup(srv.Close)
+	orig := releasesURL
+	releasesURL = srv.URL
+	t.Cleanup(func() { releasesURL = orig })
+
+	release, err := getLatestRelease()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if release.TagName != "tmux-project-1.0.1" {
+		t.Errorf("TagName = %q", release.TagName)
 	}
 }
 

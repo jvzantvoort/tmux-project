@@ -21,19 +21,25 @@ type GitHubAsset struct {
 
 // GitHubRelease represents release information from the GitHub API
 type GitHubRelease struct {
-	TagName string        `json:"tag_name"`
-	Name    string        `json:"name"`
-	Assets  []GitHubAsset `json:"assets"`
+	TagName    string        `json:"tag_name"`
+	Name       string        `json:"name"`
+	Assets     []GitHubAsset `json:"assets"`
+	Draft      bool          `json:"draft"`
+	Prerelease bool          `json:"prerelease"`
 }
 
-// releaseURL is the GitHub API endpoint of the latest release
-var releaseURL = fmt.Sprintf("https://api.github.com/repos/%s/%s/releases/latest", RepoUser, RepoName)
+// releasesPerPage is the maximum the GitHub API allows
+const releasesPerPage = 100
 
-// getLatestRelease fetches the latest release from GitHub
-func getLatestRelease() (*GitHubRelease, error) {
+// releasesURL is the GitHub API endpoint listing the releases
+var releasesURL = fmt.Sprintf("https://api.github.com/repos/%s/%s/releases", RepoUser, RepoName)
+
+// getReleases fetches a page of releases from GitHub
+func getReleases(page int) ([]GitHubRelease, error) {
 	client := &http.Client{Timeout: apiTimeout}
 
-	req, err := http.NewRequest(http.MethodGet, releaseURL, nil)
+	url := fmt.Sprintf("%s?per_page=%d&page=%d", releasesURL, releasesPerPage, page)
+	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -49,11 +55,43 @@ func getLatestRelease() (*GitHubRelease, error) {
 		return nil, fmt.Errorf("GitHub API returned status: %d", resp.StatusCode)
 	}
 
-	release := &GitHubRelease{}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 10<<20)).Decode(release); err != nil {
+	var releases []GitHubRelease
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 10<<20)).Decode(&releases); err != nil {
 		return nil, fmt.Errorf("failed to parse release info: %w", err)
 	}
-	return release, nil
+	return releases, nil
+}
+
+// getLatestRelease returns the release with the highest version within Major,
+// as the latest release according to GitHub can be of another major version.
+// The list is not ordered by version.
+func getLatestRelease() (*GitHubRelease, error) {
+	var latest *GitHubRelease
+	var latestVersion [3]int
+
+	for page := 1; ; page++ {
+		releases, err := getReleases(page)
+		if err != nil {
+			return nil, err
+		}
+		for indx := range releases {
+			release := &releases[indx]
+			version, ok := parseVersion(release.TagName)
+			if !ok || version[0] != Major || release.Draft || release.Prerelease {
+				continue
+			}
+			if latest == nil || compareVersions(version, latestVersion) > 0 {
+				latest, latestVersion = release, version
+			}
+		}
+		if len(releases) < releasesPerPage {
+			break
+		}
+	}
+	if latest == nil {
+		return nil, fmt.Errorf("there is no %d.x release", Major)
+	}
+	return latest, nil
 }
 
 // findAssets returns the archive for goos/goarch and its checksum file
