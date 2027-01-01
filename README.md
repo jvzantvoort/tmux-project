@@ -138,6 +138,8 @@ All commands are described in [COMMANDS.md](COMMANDS.md).
 | `~/.tmux.d/common.rc`                  | tmux settings shared by all projects           |
 | `~/.tmux-project/<type>/config.yml`    | project type definition                        |
 | `~/.tmux-project/<type>/<template>`    | templates for the files of a new project       |
+| `~/.config/workspace/templates/`       | workspace templates                            |
+| `~/.local/state/workspace/<project>`   | registration of a project that is a workspace  |
 
 `common.rc` and `tmux_opt_source` are written to `~/.tmux.d` when they do
 not exist yet; an existing `common.rc` is never overwritten.
@@ -187,6 +189,39 @@ targets:
 - Project names must also be usable as tmux session names: no `/`, `\`,
   `.`, `:` or whitespace, and no leading `-`.
 
+### Workspaces
+
+With `workspace: <template>` the project directory is created from that
+template as a [workspace](https://github.com/jvzantvoort/workspace), instead
+of as an empty directory:
+
+```yaml
+directory: "{{.HomeDir}}/{{.ProjectType}}/{{.Name}}"
+workspace: default
+```
+
+- The name, directory and description of the project are used for the
+  workspace; the `base_dir` of the template is not. `project create` asks the
+  questions of the template, the GUI uses their defaults.
+- The repositories and setup tasks of the workspace are handled first, then
+  the `targets`, `repos` and `setupactions` of the project type. Only
+  repositories in `.workspace/repos.lst` are known to `workspace update` and
+  `workspace status`.
+- It cannot be combined with a git URL as `root`; use the `root` of the
+  template instead.
+- `project remove` executes the destroy tasks and removes the registration of
+  the workspace. If a task fails the project is kept. `project archive` does
+  not execute the backup tasks.
+- To activate the workspace in the tmux session, add this to `default.env`:
+
+  ```sh
+  . "{{.Directory}}/.workspace/bin/activate"
+  ```
+
+Existing projects and project types without `workspace` are not affected.
+
+### Template fields
+
 `directory`, `setupactions`, target destinations and template contents are
 Go [templates](https://pkg.go.dev/text/template). Available fields:
 
@@ -203,6 +238,9 @@ Go [templates](https://pkg.go.dev/text/template). Available fields:
 | `{{.GOPATH}}`      | Go path                                              |
 
 ## Development
+
+`main` is where development happens. The `release/1.0.0` branch holds the
+code as of 0.21.0, before the workspace library was introduced.
 
 ```sh
 go test -race ./...          # tests, they never touch your real ~/.tmux.d

@@ -1,16 +1,28 @@
 package utils
 
 import (
-	"bufio"
 	"fmt"
 	"os"
-	"strings"
 )
 
-// Ask prompts the user with a question and returns their input as a string
+// Ask prompts the user with a question and returns their input as a string.
+// It reads no further than the end of the line, so the next question gets
+// the next line, also when the input is not a terminal.
 func Ask(question string) string {
-	reader := bufio.NewReader(os.Stdin)
 	fmt.Printf("%s: ", question)
-	text, _ := reader.ReadString('\n')
-	return strings.TrimSuffix(text, "\n")
+	line := []byte{}
+	char := make([]byte, 1)
+	for {
+		count, err := os.Stdin.Read(char)
+		if count == 1 {
+			if char[0] == '\n' {
+				break
+			}
+			line = append(line, char[0])
+		}
+		if err != nil {
+			break
+		}
+	}
+	return string(line)
 }

@@ -15,7 +15,8 @@ import (
 var sessionFileSuffixes = []string{".json", ".rc", ".env", ".chapters.yml"}
 
 // RemovalTargets returns the paths that Remove deletes: the project
-// directory, the target files and the session files of the project.
+// directory, the target files and the session files of the project, and the
+// registration if the directory is a workspace.
 // Paths that do not exist are left out.
 func (proj Project) RemovalTargets() []string {
 	utils.LogStart()
@@ -25,6 +26,8 @@ func (proj Project) RemovalTargets() []string {
 	for _, suffix := range sessionFileSuffixes {
 		candidates = append(candidates, filepath.Join(config.SessionDir(), proj.Name+suffix))
 	}
+
+	candidates = append(candidates, proj.workspaceTargets()...)
 
 	retv := []string{}
 	seen := map[string]bool{}
@@ -70,13 +73,19 @@ func CheckRemovableDir(dir, home string) error {
 }
 
 // Remove deletes the project directory, its target files and its session
-// files. It keeps going after a failure and returns the first error.
+// files. It keeps going after a failure and returns the first error, except
+// when the directory is a workspace that cannot be removed, e.g. because a
+// destroy task fails: then the project is kept, so it can be tried again.
 func (proj Project) Remove() error {
 	utils.LogStart()
 	defer utils.LogEnd()
 
 	home, _ := os.UserHomeDir()
 	if err := CheckRemovableDir(proj.Directory, home); err != nil {
+		return err
+	}
+
+	if err := proj.removeWorkspace(); err != nil {
 		return err
 	}
 

@@ -2,10 +2,12 @@ package main
 
 import (
 	"os"
+	"strings"
 
 	"github.com/jvzantvoort/tmux-project/messages"
 	"github.com/jvzantvoort/tmux-project/project"
 	"github.com/jvzantvoort/tmux-project/utils"
+	"github.com/jvzantvoort/workspace"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
 )
@@ -42,6 +44,7 @@ func handleProjectCreateCmd(cmd *cobra.Command, args []string) {
 
 	proj := project.NewProject(ProjectName)
 	proj.SetDescription(project_description)
+	proj.AskVariable = askVariable
 	err := proj.InitializeProject(ProjectType, true)
 	if err != nil {
 		utils.Fatalf("Encountered error: %s", err)
@@ -49,6 +52,22 @@ func handleProjectCreateCmd(cmd *cobra.Command, args []string) {
 		utils.Infof("InitializeProject completed")
 
 	}
+}
+
+// askVariable asks a question of a workspace template. An empty answer, also
+// when there is no input, selects the default.
+func askVariable(variable workspace.Variable) (string, error) {
+	question := variable.Description
+	if len(question) == 0 {
+		question = variable.Name
+	}
+	if len(variable.Default) != 0 {
+		question += " [" + variable.Default + "]"
+	}
+	if answer := strings.TrimSpace(utils.Ask(question)); len(answer) != 0 {
+		return answer, nil
+	}
+	return variable.Default, nil
 }
 
 func init() {

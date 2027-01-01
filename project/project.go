@@ -107,6 +107,9 @@ func (proj *Project) InjectProjectType(projtype string) error {
 	proj.Root = ptobj.Root
 	utils.LogVariable("proj.Root", proj.Root)
 
+	proj.WorkspaceTemplate = ptobj.Workspace
+	utils.LogVariable("proj.WorkspaceTemplate", proj.WorkspaceTemplate)
+
 	proj.SetupActions = ptobj.SetupActions
 	proj.Repos = []Repo{}
 	for _, inob := range ptobj.Repos {
@@ -225,30 +228,17 @@ func (proj *Project) InitializeProject(projtype string, safe bool) error {
 		return fmt.Errorf("project type %s does not define a directory", proj.ProjectType)
 	}
 
-	if proj.Root != "directory" {
-		// if root is not "directory" the project is a git repository
-		utils.Debugf("project root is not 'directory', cloning from %s", proj.Root)
-
-		// get the parent directory of the project
-		ngit := git.NewGitCmd(proj.HomeDir)
-		if nerr := ngit.Clone(proj.Root, proj.Directory); nerr != nil {
-			return nerr
-		}
-	} else {
-
-		// Fail if directory already exists
-		if _, err := os.Stat(proj.Directory); !os.IsNotExist(err) {
-			return fmt.Errorf("%s already exists", proj.Directory)
-		}
-
-		if err := utils.MkdirAll(proj.Directory); err != nil {
-			return fmt.Errorf("directory %s cannot be created: %w", proj.Directory, err)
-		}
-	}
-
-	// From here on the project directory exists, so the project is saved
+	// From the moment the project directory exists the project is saved,
 	// even when a later step fails; it can then be inspected or removed.
 	var errs []error
+
+	created, err := proj.createDirectory()
+	if err != nil {
+		if !created {
+			return err
+		}
+		errs = append(errs, err)
+	}
 
 	// Write the proj files
 	for _, target := range proj.Targets {
@@ -280,6 +270,43 @@ func (proj *Project) InitializeProject(projtype string, safe bool) error {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
+}
+
+// createDirectory creates the project directory: as a workspace, as a clone
+// of a git repository or empty. It returns whether the directory has been
+// created, which can also be the case if there is an error.
+func (proj *Project) createDirectory() (bool, error) {
+	if len(proj.WorkspaceTemplate) != 0 {
+		return proj.createWorkspace()
+	}
+
+	// an existing project of which the directory is gone: without this a
+	// plain directory would take the place of the workspace
+	if len(proj.workspaceTargets()) != 0 {
+		return false, fmt.Errorf("%s is registered as a workspace, remove it first", proj.Directory)
+	}
+
+	if proj.Root != "directory" {
+		// if root is not "directory" the project is a git repository
+		utils.Debugf("project root is not 'directory', cloning from %s", proj.Root)
+
+		// get the parent directory of the project
+		ngit := git.NewGitCmd(proj.HomeDir)
+		if nerr := ngit.Clone(proj.Root, proj.Directory); nerr != nil {
+			return false, nerr
+		}
+	} else {
+
+		// Fail if directory already exists
+		if _, err := os.Stat(proj.Directory); !os.IsNotExist(err) {
+			return false, fmt.Errorf("%s already exists", proj.Directory)
+		}
+
+		if err := utils.MkdirAll(proj.Directory); err != nil {
+			return false, fmt.Errorf("directory %s cannot be created: %w", proj.Directory, err)
+		}
+	}
+	return true, nil
 }
 
 // runSetupActions runs the setup actions of the project in its

@@ -1,5 +1,7 @@
 package project
 
+import "github.com/jvzantvoort/workspace"
+
 // Target defines a structure of a file
 type Target struct {
 	Name        string `json:"name"`
@@ -36,4 +38,11 @@ type Project struct {
 	GOPATH         string   `json:"-"` // Go paths
 	USER           string   `json:"-"` // Username
 	Exists         bool     `json:"-"` // project exists
+
+	// WorkspaceTemplate is the template to create the project directory
+	// from as a workspace, empty for a plain directory
+	WorkspaceTemplate string `json:"-"`
+	// AskVariable answers the questions of the workspace template. The
+	// defaults are used if it is nil.
+	AskVariable func(workspace.Variable) (string, error) `json:"-"`
 }
