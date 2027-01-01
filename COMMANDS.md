@@ -92,6 +92,28 @@ Flags:
 - `-a, --archive`: archive the project to `<directory>.tar.gz` before removal
 - `-y, --yes`: do not ask for confirmation
 
+### Convert projects to workspaces
+
+```sh
+tmux-project project convert [-n] [-y] <project>...
+tmux-project project convert [-n] [-y] --all
+```
+
+Makes [workspaces](README.md#workspaces) of existing projects. Only the
+directory `.workspace` and the registration in `~/.local/state/workspace` are
+added; the project keeps working as before. The git repositories found in the
+project are listed in `.workspace/repos.lst`, except those without a remote
+`origin`, submodules, worktrees and those in hidden directories.
+
+Flags:
+
+- `-a, --all`: convert all projects
+- `-n, --dry-run`: only show what would be converted
+- `-y, --yes`: do not ask for confirmation
+
+To undo it, remove `.workspace` from the project directory and the project's
+file from `~/.local/state/workspace`.
+
 ### List project files
 
 ```sh
@@ -118,6 +140,18 @@ tmux-project type init [-f] <type>
 Creates `~/.tmux-project/<type>/` with a `config.yml` and the default
 templates to customize, see [Project types](README.md#project-types). An
 existing project type is only overwritten with `-f, --force`.
+
+### Convert a project type
+
+```sh
+tmux-project type convert [-n] [-y] [-t <template>] <type>
+```
+
+Lets new projects of this type be created as [workspaces](README.md#workspaces).
+Its `root` and `repos` move to a new template in
+`~/.config/workspace/templates`, by default with the name of the type. Targets
+and setup actions stay in the project type. The original configuration is kept
+as `config.yml.orig`. Existing projects are not changed.
 
 ## Shell integration
 

@@ -219,6 +219,8 @@ workspace: default
   ```
 
 Existing projects and project types without `workspace` are not affected.
+Convert them with `tmux-project project convert` and `tmux-project type
+convert`, see [COMMANDS.md](COMMANDS.md#convert-projects-to-workspaces).
 
 ### Template fields
 
