@@ -242,7 +242,7 @@ Go [templates](https://pkg.go.dev/text/template). Available fields:
 ## Development
 
 `main` is where development happens. The `release/1.0.0` branch holds the
-code as of 0.21.0, before the workspace library was introduced.
+1.x line: 0.21.0 with fixes, without the workspace functionality.
 
 ```sh
 go test -race ./...          # tests, they never touch your real ~/.tmux.d
@@ -254,4 +254,6 @@ go test -race -tags gui ./gui/   # GUI tests, headless
 ```
 
 Changes are listed in [CHANGELOG.md](CHANGELOG.md), generated with
-[git-cliff](https://git-cliff.org) from conventional commit messages.
+[git-cliff](https://git-cliff.org) from conventional commit messages. It sorts
+by date, so generate only the new version when there are several release lines:
+`git-cliff --strip all --tag <new tag> <previous tag>..HEAD`.
