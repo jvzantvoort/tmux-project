@@ -24,3 +24,21 @@ func TestAsk_SimulateInput(t *testing.T) {
 		t.Errorf("expected %q, got %q", strings.TrimSpace(input), result)
 	}
 }
+
+// every question gets its own line, also when the input is not a terminal
+func TestAsk_Consecutive(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	orig := os.Stdin
+	os.Stdin = r
+	t.Cleanup(func() { os.Stdin = orig })
+	_, _ = w.WriteString("one\n\nthree")
+	_ = w.Close()
+	for _, want := range []string{"one", "", "three", ""} {
+		if got := Ask("question"); got != want {
+			t.Errorf("Ask = %q, want %q", got, want)
+		}
+	}
+}
